@@ -3,41 +3,40 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Claude 3D Animated Short — Plain Camo Soldier</title>
+  <title>Animated 3D AI — Plain Camo Soldier</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
-    body {
+    html, body {
+      width: 100%;
+      height: 100%;
       overflow: hidden;
       background: radial-gradient(circle at top, #18221d 0%, #090d0b 75%);
       font-family: system-ui, -apple-system, sans-serif;
       color: #f1f5f9;
     }
 
-    /* Teks kecil pendukung / subtitle aman di atas HUD */
     .subtitle-wrap {
       position: fixed;
       bottom: 84px;
       left: 50%;
       transform: translateX(-50%);
-      width: min(90vw, 420px);
+      width: min(92vw, 440px);
       text-align: center;
       z-index: 9;
       pointer-events: none;
     }
     .subtitle-box {
       display: inline-block;
-      background: rgba(10, 15, 13, 0.72);
-      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(10, 15, 13, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.18);
       backdrop-filter: blur(8px);
       padding: 8px 14px;
       border-radius: 12px;
       font-size: 13px;
       line-height: 1.4;
       color: #f8fafc;
-      letter-spacing: 0.2px;
     }
 
-    /* HUD tombol bawah */
     .hud {
       position: fixed;
       bottom: 20px;
@@ -49,15 +48,14 @@
       flex-wrap: nowrap;
     }
     button {
-      background: rgba(15, 23, 20, 0.78);
+      background: rgba(15, 23, 20, 0.82);
       color: #f1f5f9;
-      border: 1px solid rgba(255, 255, 255, 0.22);
+      border: 1px solid rgba(255, 255, 255, 0.24);
       padding: 8px 13px;
       border-radius: 999px;
       cursor: pointer;
       backdrop-filter: blur(8px);
       font-size: 12px;
-      letter-spacing: 0.2px;
       white-space: nowrap;
     }
     button:hover { background: rgba(255, 255, 255, 0.18); }
@@ -75,374 +73,265 @@
     <button id="resetBtn">Reset Kamera</button>
   </div>
 
-  <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
   <script>
-    // ============================================================
-    // DAFTAR TEKS PENDUKUNG (tinggal ganti kalimat di sini)
-    // ============================================================
-    const dialogues = [
-      "Posisi aman, seluruh sektor terpantau jelas.",
-      "Tetap siaga dan ikuti jalur pergerakan berikutnya.",
-      "Laporan selesai. Menunggu instruksi lanjutan."
-    ];
-    const AUTO_NEXT_MS = 3800; // Durasi tiap kalimat (ms)
-
-    const scene = new THREE.Scene();
-    scene.fog = new THREE.FogExp2(0x0b100d, 0.045);
-
-    const camera = new THREE.PerspectiveCamera(46, window.innerWidth / window.innerHeight, 0.1, 100);
-    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-    renderer.setSize(window.innerWidth, window.innerHeight);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    renderer.shadowMap.enabled = true;
-    document.body.appendChild(renderer.domElement);
-
-    function makeCamoTexture() {
-      const canvas = document.createElement('canvas');
-      canvas.width = 512;
-      canvas.height = 512;
-      const ctx = canvas.getContext('2d');
-
-      ctx.fillStyle = '#3f4f38';
-      ctx.fillRect(0, 0, 512, 512);
-
-      const patches = [
-        { color: '#273323', count: 28, minR: 35, maxR: 95 },
-        { color: '#586949', count: 24, minR: 30, maxR: 85 },
-        { color: '#1b2219', count: 14, minR: 20, maxR: 55 }
-      ];
-
-      for (const p of patches) {
-        ctx.fillStyle = p.color;
-        for (let i = 0; i < p.count; i++) {
-          const x = Math.random() * 512;
-          const y = Math.random() * 512;
-          const r = p.minR + Math.random() * (p.maxR - p.minR);
-          ctx.beginPath();
-          for (let a = 0; a < Math.PI * 2; a += Math.PI / 4) {
-            const rad = r * (0.65 + Math.random() * 0.55);
-            const px = x + Math.cos(a) * rad;
-            const py = y + Math.sin(a) * rad;
-            if (a === 0) ctx.moveTo(px, py);
-            else ctx.lineTo(px, py);
-          }
-          ctx.closePath();
-          ctx.fill();
-        }
+    const subtitleEl = document.getElementById('subtitleText');
+    window.addEventListener('error', (e) => {
+      if (subtitleEl) subtitleEl.textContent = 'Error: ' + (e.message || 'Gagal memuat skrip');
+    });
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+  <script>
+    (function () {
+      if (!window.THREE) {
+        subtitleEl.textContent = 'Three.js gagal dimuat. Coba refresh.';
+        return;
       }
 
-      const tex = new THREE.CanvasTexture(canvas);
-      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-      tex.repeat.set(2, 2);
-      return tex;
-    }
+      const dialogues = [
+        'Posisi aman, seluruh sektor terpantau jelas.',
+        'Tetap siaga dan ikuti jalur pergerakan berikutnya.',
+        'Laporan selesai. Menunggu instruksi lanjutan.'
+      ];
+      const AUTO_NEXT_MS = 3800;
 
-    function makeFaceTexture() {
-      const canvas = document.createElement('canvas');
-      canvas.width = 512;
-      canvas.height = 512;
-      const ctx = canvas.getContext('2d');
+      const scene = new THREE.Scene();
+      scene.fog = new THREE.FogExp2(0x0b100d, 0.045);
 
-      ctx.fillStyle = '#b58462';
-      ctx.fillRect(0, 0, 512, 512);
+      const camera = new THREE.PerspectiveCamera(46, window.innerWidth / window.innerHeight, 0.1, 100);
+      const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.shadowMap.enabled = true;
+      document.body.appendChild(renderer.domElement);
 
-      const grad = ctx.createRadialGradient(256, 250, 70, 256, 270, 240);
-      grad.addColorStop(0, 'rgba(255, 224, 196, 0.14)');
-      grad.addColorStop(1, 'rgba(42, 29, 21, 0.35)');
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, 512, 512);
+      function makeCamoTexture() {
+        const canvas = document.createElement('canvas');
+        canvas.width = 512;
+        canvas.height = 512;
+        const ctx = canvas.getContext('2d');
 
-      // Alis
-      ctx.strokeStyle = '#241b15';
-      ctx.lineWidth = 11;
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(192, 218);
-      ctx.lineTo(240, 225);
-      ctx.moveTo(320, 218);
-      ctx.lineTo(272, 225);
-      ctx.stroke();
+        ctx.fillStyle = '#3f4f38';
+        ctx.fillRect(0, 0, 512, 512);
 
-      // Mata
-      function drawEye(cx, cy) {
-        ctx.fillStyle = '#e7e5e4';
+        const patches = [
+          { color: '#273323', count: 28, minR: 35, maxR: 95 },
+          { color: '#586949', count: 24, minR: 30, maxR: 85 },
+          { color: '#1b2219', count: 14, minR: 20, maxR: 55 }
+        ];
+
+        for (const p of patches) {
+          ctx.fillStyle = p.color;
+          for (let i = 0; i < p.count; i++) {
+            const x = Math.random() * 512;
+            const y = Math.random() * 512;
+            const r = p.minR + Math.random() * (p.maxR - p.minR);
+            ctx.beginPath();
+            for (let a = 0; a < Math.PI * 2; a += Math.PI / 4) {
+              const rad = r * (0.65 + Math.random() * 0.55);
+              const px = x + Math.cos(a) * rad;
+              const py = y + Math.sin(a) * rad;
+              if (a === 0) ctx.moveTo(px, py);
+              else ctx.lineTo(px, py);
+            }
+            ctx.closePath();
+            ctx.fill();
+          }
+        }
+
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(2, 2);
+        return tex;
+      }
+
+      function makeFaceTexture() {
+        const canvas = document.createElement('canvas');
+        canvas.width = 512;
+        canvas.height = 512;
+        const ctx = canvas.getContext('2d');
+
+        ctx.fillStyle = '#b58462';
+        ctx.fillRect(0, 0, 512, 512);
+
+        const grad = ctx.createRadialGradient(256, 250, 70, 256, 270, 240);
+        grad.addColorStop(0, 'rgba(255, 224, 196, 0.14)');
+        grad.addColorStop(1, 'rgba(42, 29, 21, 0.35)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, 512, 512);
+
+        ctx.strokeStyle = '#241b15';
+        ctx.lineWidth = 11;
+        ctx.lineCap = 'round';
         ctx.beginPath();
-        ctx.ellipse(cx, cy, 22, 11, 0, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.moveTo(192, 218);
+        ctx.lineTo(240, 225);
+        ctx.moveTo(320, 218);
+        ctx.lineTo(272, 225);
+        ctx.stroke();
 
-        ctx.fillStyle = '#2a1f19';
+        function drawEye(cx, cy) {
+          ctx.fillStyle = '#e7e5e4';
+          ctx.beginPath();
+          ctx.ellipse(cx, cy, 22, 11, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = '#2a1f19';
+          ctx.beginPath();
+          ctx.arc(cx, cy, 9, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(cx + 3, cy - 3, 2.5, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.strokeStyle = '#1c1511';
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.ellipse(cx, cy, 22, 11, 0, Math.PI * 1.05, Math.PI * 1.95);
+          ctx.stroke();
+        }
+        drawEye(218, 246);
+        drawEye(294, 246);
+
+        ctx.strokeStyle = 'rgba(62, 41, 28, 0.55)';
+        ctx.lineWidth = 6;
         ctx.beginPath();
-        ctx.arc(cx, cy, 9, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.moveTo(256, 232);
+        ctx.lineTo(248, 294);
+        ctx.stroke();
 
-        ctx.fillStyle = '#ffffff';
-        ctx.beginPath();
-        ctx.arc(cx + 3, cy - 3, 2.5, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.strokeStyle = '#1c1511';
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = 'rgba(120, 24, 24, 0.62)';
         ctx.lineWidth = 4;
         ctx.beginPath();
-        ctx.ellipse(cx, cy, 22, 11, 0, Math.PI * 1.05, Math.PI * 1.95);
+        ctx.moveTo(166, 272);
+        ctx.lineTo(192, 284);
+        ctx.moveTo(162, 290);
+        ctx.lineTo(190, 300);
         ctx.stroke();
+
+        ctx.strokeStyle = 'rgba(35, 22, 18, 0.55)';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(170, 306);
+        ctx.lineTo(188, 312);
+        ctx.moveTo(322, 280);
+        ctx.lineTo(346, 290);
+        ctx.moveTo(324, 296);
+        ctx.lineTo(344, 304);
+        ctx.stroke();
+
+        return new THREE.CanvasTexture(canvas);
       }
-      drawEye(218, 246);
-      drawEye(294, 246);
 
-      // Bayangan batang hidung
-      ctx.strokeStyle = 'rgba(62, 41, 28, 0.55)';
-      ctx.lineWidth = 6;
-      ctx.beginPath();
-      ctx.moveTo(256, 232);
-      ctx.lineTo(248, 294);
-      ctx.stroke();
+      const camoTex = makeCamoTexture();
+      const faceTex = makeFaceTexture();
+      const camoMat = new THREE.MeshStandardMaterial({ map: camoTex, roughness: 0.85, metalness: 0.05 });
+      const vestMat = new THREE.MeshStandardMaterial({ color: 0x262f23, roughness: 0.82, metalness: 0.1 });
+      const strapMat = new THREE.MeshStandardMaterial({ color: 0x1a2018, roughness: 0.88, metalness: 0.08 });
+      const helmetMat = new THREE.MeshStandardMaterial({ color: 0x1d251b, roughness: 0.65, metalness: 0.15 });
+      const skinMat = new THREE.MeshStandardMaterial({ color: 0xb58462, roughness: 0.75 });
+      const faceMat = new THREE.MeshStandardMaterial({ map: faceTex, roughness: 0.74 });
+      const mouthMat = new THREE.MeshStandardMaterial({ color: 0x3b1f1b, roughness: 0.8 });
+      const bootMat = new THREE.MeshStandardMaterial({ color: 0x141715, roughness: 0.58, metalness: 0.22 });
 
-      // Goresan tipis di pipi
-      ctx.lineCap = 'round';
-      ctx.strokeStyle = 'rgba(120, 24, 24, 0.62)';
-      ctx.lineWidth = 4;
-      ctx.beginPath();
-      ctx.moveTo(166, 272);
-      ctx.lineTo(192, 284);
-      ctx.moveTo(162, 290);
-      ctx.lineTo(190, 300);
-      ctx.stroke();
+      scene.add(new THREE.AmbientLight(0x6b7d6e, 0.95));
 
-      ctx.strokeStyle = 'rgba(35, 22, 18, 0.55)';
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.moveTo(170, 306);
-      ctx.lineTo(188, 312);
-      ctx.moveTo(322, 280);
-      ctx.lineTo(346, 290);
-      ctx.moveTo(324, 296);
-      ctx.lineTo(344, 304);
-      ctx.stroke();
+      const keyLight = new THREE.DirectionalLight(0xfff4de, 2.2);
+      keyLight.position.set(4, 7, 5);
+      keyLight.castShadow = true;
+      scene.add(keyLight);
 
-      return new THREE.CanvasTexture(canvas);
-    }
+      const rimLight = new THREE.DirectionalLight(0x7dd3fc, 0.95);
+      rimLight.position.set(-5, 3, -4);
+      scene.add(rimLight);
 
-    const camoTex = makeCamoTexture();
-    const faceTex = makeFaceTexture();
-    const camoMat = new THREE.MeshStandardMaterial({ map: camoTex, roughness: 0.85, metalness: 0.05 });
-    const vestMat = new THREE.MeshStandardMaterial({ color: 0x262f23, roughness: 0.82, metalness: 0.1 });
-    const strapMat = new THREE.MeshStandardMaterial({ color: 0x1a2018, roughness: 0.88, metalness: 0.08 });
-    const helmetMat = new THREE.MeshStandardMaterial({ color: 0x1d251b, roughness: 0.65, metalness: 0.15 });
-    const skinMat = new THREE.MeshStandardMaterial({ color: 0xb58462, roughness: 0.75 });
-    const faceMat = new THREE.MeshStandardMaterial({ map: faceTex, roughness: 0.74 });
-    const mouthMat = new THREE.MeshStandardMaterial({ color: 0x3b1f1b, roughness: 0.8 });
-    const bootMat = new THREE.MeshStandardMaterial({ color: 0x141715, roughness: 0.58, metalness: 0.22 });
+      const floor = new THREE.Mesh(
+        new THREE.CylinderGeometry(3.4, 3.6, 0.22, 48),
+        new THREE.MeshStandardMaterial({ color: 0x18201b, roughness: 0.9 })
+      );
+      floor.position.y = -1.78;
+      floor.receiveShadow = true;
+      scene.add(floor);
 
-    // Pencahayaan 3 titik
-    scene.add(new THREE.AmbientLight(0x6b7d6e, 0.95));
+      const soldier = new THREE.Group();
+      soldier.position.y = -0.15;
 
-    const keyLight = new THREE.DirectionalLight(0xfff4de, 2.2);
-    keyLight.position.set(4, 7, 5);
-    keyLight.castShadow = true;
-    scene.add(keyLight);
+      const pelvis = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.3, 0.24, 20), camoMat);
+      pelvis.position.y = -0.18;
+      pelvis.castShadow = true;
+      soldier.add(pelvis);
 
-    const rimLight = new THREE.DirectionalLight(0x7dd3fc, 0.95);
-    rimLight.position.set(-5, 3, -4);
-    scene.add(rimLight);
+      const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.31, 0.92, 24), camoMat);
+      torso.scale.set(1.08, 1, 0.76);
+      torso.position.y = 0.36;
+      torso.castShadow = true;
+      soldier.add(torso);
 
-    // Lantai panggung
-    const floor = new THREE.Mesh(
-      new THREE.CylinderGeometry(3.4, 3.6, 0.22, 48),
-      new THREE.MeshStandardMaterial({ color: 0x18201b, roughness: 0.9 })
-    );
-    floor.position.y = -1.78;
-    floor.receiveShadow = true;
-    scene.add(floor);
+      const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.22, 0.12, 20), camoMat);
+      collar.position.y = 0.85;
+      soldier.add(collar);
 
-    const soldier = new THREE.Group();
-    soldier.position.y = -0.15;
+      const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.09, 24), strapMat);
+      belt.scale.set(1.06, 1, 0.78);
+      belt.position.y = -0.06;
+      soldier.add(belt);
 
-    // Pinggul & Torso
-    const pelvis = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.3, 0.24, 20), camoMat);
-    pelvis.position.y = -0.18;
-    pelvis.castShadow = true;
-    soldier.add(pelvis);
+      const vestGroup = new THREE.Group();
+      const plateGeo = new THREE.BoxGeometry(0.6, 0.62, 0.12);
+      const frontPlate = new THREE.Mesh(plateGeo, vestMat);
+      frontPlate.position.set(0, 0.42, 0.26);
+      frontPlate.castShadow = true;
+      const backPlate = new THREE.Mesh(plateGeo, vestMat);
+      backPlate.position.set(0, 0.42, -0.26);
+      backPlate.castShadow = true;
 
-    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.31, 0.92, 24), camoMat);
-    torso.scale.set(1.08, 1, 0.76);
-    torso.position.y = 0.36;
-    torso.castShadow = true;
-    soldier.add(torso);
+      const sideBandGeo = new THREE.BoxGeometry(0.08, 0.28, 0.48);
+      const leftSide = new THREE.Mesh(sideBandGeo, strapMat);
+      leftSide.position.set(-0.37, 0.28, 0);
+      const rightSide = new THREE.Mesh(sideBandGeo, strapMat);
+      rightSide.position.set(0.37, 0.28, 0);
 
-    const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.22, 0.12, 20), camoMat);
-    collar.position.y = 0.85;
-    soldier.add(collar);
+      const shoulderStrapGeo = new THREE.BoxGeometry(0.12, 0.08, 0.54);
+      const leftStrap = new THREE.Mesh(shoulderStrapGeo, strapMat);
+      leftStrap.position.set(-0.22, 0.79, 0);
+      const rightStrap = new THREE.Mesh(shoulderStrapGeo, strapMat);
+      rightStrap.position.set(0.22, 0.79, 0);
 
-    const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.09, 24), strapMat);
-    belt.scale.set(1.06, 1, 0.78);
-    belt.position.y = -0.06;
-    soldier.add(belt);
+      vestGroup.add(frontPlate, backPlate, leftSide, rightSide, leftStrap, rightStrap);
+      soldier.add(vestGroup);
 
-    // Rompi taktis polos
-    const vestGroup = new THREE.Group();
-    const plateGeo = new THREE.BoxGeometry(0.6, 0.62, 0.12);
-    const frontPlate = new THREE.Mesh(plateGeo, vestMat);
-    frontPlate.position.set(0, 0.42, 0.26);
-    frontPlate.castShadow = true;
-    const backPlate = new THREE.Mesh(plateGeo, vestMat);
-    backPlate.position.set(0, 0.42, -0.26);
-    backPlate.castShadow = true;
+      const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 0.2, 16), skinMat);
+      neck.position.y = 0.94;
+      soldier.add(neck);
 
-    const sideBandGeo = new THREE.BoxGeometry(0.08, 0.28, 0.48);
-    const leftSide = new THREE.Mesh(sideBandGeo, strapMat);
-    leftSide.position.set(-0.37, 0.28, 0);
-    const rightSide = new THREE.Mesh(sideBandGeo, strapMat);
-    rightSide.position.set(0.37, 0.28, 0);
+      const headGroup = new THREE.Group();
+      headGroup.position.y = 1.24;
 
-    const shoulderStrapGeo = new THREE.BoxGeometry(0.12, 0.08, 0.54);
-    const leftStrap = new THREE.Mesh(shoulderStrapGeo, strapMat);
-    leftStrap.position.set(-0.22, 0.79, 0);
-    const rightStrap = new THREE.Mesh(shoulderStrapGeo, strapMat);
-    rightStrap.position.set(0.22, 0.79, 0);
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.27, 28, 28), faceMat);
+      head.rotation.y = -Math.PI / 2;
+      head.scale.set(0.96, 1.05, 0.98);
+      head.castShadow = true;
+      headGroup.add(head);
 
-    vestGroup.add(frontPlate, backPlate, leftSide, rightSide, leftStrap, rightStrap);
-    soldier.add(vestGroup);
+      const nose = new THREE.Mesh(new THREE.ConeGeometry(0.042, 0.11, 10), skinMat);
+      nose.rotation.x = Math.PI / 2.25;
+      nose.position.set(0, -0.015, 0.275);
+      nose.castShadow = true;
+      headGroup.add(nose);
 
-    // Leher & Kepala + Helm
-    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 0.2, 16), skinMat);
-    neck.position.y = 0.94;
-    soldier.add(neck);
+      const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.022, 0.03), mouthMat);
+      mouth.position.set(0, -0.105, 0.242);
+      headGroup.add(mouth);
 
-    const headGroup = new THREE.Group();
-    headGroup.position.y = 1.24;
+      const helmet = new THREE.Mesh(
+        new THREE.SphereGeometry(0.31, 24, 20, 0, Math.PI * 2, 0, Math.PI * 0.58),
+        helmetMat
+      );
+      helmet.position.set(0, 0.05, -0.015);
+      helmet.rotation.x = -0.14;
+      helmet.castShadow = true;
+      headGroup.add(helmet);
 
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.27, 28, 28), faceMat);
-    head.rotation.y = -Math.PI / 2;
-    head.scale.set(0.96, 1.05, 0.98);
-    head.castShadow = true;
-    headGroup.add(head);
-
-    // Hidung 3D
-    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.042, 0.11, 10), skinMat);
-    nose.rotation.x = Math.PI / 2.25;
-    nose.position.set(0, -0.015, 0.275);
-    nose.castShadow = true;
-    headGroup.add(nose);
-
-    // Mulut 3D yang bisa buka-tutup (lip-sync)
-    const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.022, 0.03), mouthMat);
-    mouth.position.set(0, -0.105, 0.242);
-    headGroup.add(mouth);
-
-    const helmet = new THREE.Mesh(
-      new THREE.SphereGeometry(0.31, 24, 20, 0, Math.PI * 2, 0, Math.PI * 0.58),
-      helmetMat
-    );
-    helmet.position.set(0, 0.05, -0.015);
-    helmet.rotation.x = -0.14;
-    helmet.castShadow = true;
-    headGroup.add(helmet);
-
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.29, 0.024, 10, 28), helmetMat);
-    rim.rotation.x = Math.PI / 2 - 0.14;
-    rim.position.set(0, -0.005, -0.015);
-    headGroup.add(rim);
-
-    soldier.add(headGroup);
-
-    // Lengan
-    function makeArm(side) {
-      const pivot = new THREE.Group();
-      pivot.position.set(side * 0.48, 0.74, 0);
-
-      const shoulder = new THREE.Mesh(new THREE.SphereGeometry(0.14, 16, 16), camoMat);
-      shoulder.castShadow = true;
-      pivot.add(shoulder);
-
-      const upperArm = new THREE.Mesh(new THREE.CapsuleGeometry(0.115, 0.3, 8, 12), camoMat);
-      upperArm.position.y = -0.22;
-      upperArm.castShadow = true;
-      pivot.add(upperArm);
-
-      const forearm = new THREE.Mesh(new THREE.CapsuleGeometry(0.1, 0.28, 8, 12), camoMat);
-      forearm.position.set(0, -0.54, 0.03);
-      forearm.rotation.x = -0.12;
-      forearm.castShadow = true;
-      pivot.add(forearm);
-
-      const hand = new THREE.Mesh(new THREE.SphereGeometry(0.085, 12, 12), skinMat);
-      hand.position.set(0, -0.76, 0.06);
-      pivot.add(hand);
-
-      return pivot;
-    }
-    const leftArm = makeArm(-1);
-    const rightArm = makeArm(1);
-    soldier.add(leftArm, rightArm);
-
-    // Kaki & Sepatu bot
-    function makeLeg(side) {
-      const pivot = new THREE.Group();
-      pivot.position.set(side * 0.18, -0.28, 0);
-
-      const thigh = new THREE.Mesh(new THREE.CapsuleGeometry(0.14, 0.36, 8, 12), camoMat);
-      thigh.position.y = -0.24;
-      thigh.castShadow = true;
-      pivot.add(thigh);
-
-      const shin = new THREE.Mesh(new THREE.CapsuleGeometry(0.115, 0.34, 8, 12), camoMat);
-      shin.position.y = -0.68;
-      shin.castShadow = true;
-      pivot.add(shin);
-
-      const bootAnkle = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.12, 0.22, 16), bootMat);
-      bootAnkle.position.y = -0.98;
-      bootAnkle.castShadow = true;
-      pivot.add(bootAnkle);
-
-      const bootFoot = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.16, 0.38), bootMat);
-      bootFoot.position.set(0, -1.12, 0.07);
-      bootFoot.castShadow = true;
-      pivot.add(bootFoot);
-
-      return pivot;
-    }
-    const leftLeg = makeLeg(-1);
-    const rightLeg = makeLeg(1);
-    soldier.add(leftLeg, rightLeg);
-
-    scene.add(soldier);
-
-    // Partikel debu
-    const count = 320;
-    const pos = new Float32Array(count * 3);
-    for (let i = 0; i < count * 3; i++) pos[i] = (Math.random() - 0.5) * 16;
-    const pGeo = new THREE.BufferGeometry();
-    pGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    const particles = new THREE.Points(
-      pGeo,
-      new THREE.PointsMaterial({ color: 0xb7cbb8, size: 0.045, transparent: true, opacity: 0.5 })
-    );
-    scene.add(particles);
-
-    // Logika dialog & lip-sync
-    let currentIdx = 0;
-    let isSpeaking = true;
-    const subtitleEl = document.getElementById('subtitleText');
-
-    function showDialogue(idx) {
-      currentIdx = (idx + dialogues.length) % dialogues.length;
-      subtitleEl.textContent = dialogues[currentIdx];
-      isSpeaking = dialogues[currentIdx].trim().length > 0;
-    }
-    showDialogue(0);
-
-    let dialogueTimer = setInterval(() => {
-      if (playing) showDialogue(currentIdx + 1);
-    }, AUTO_NEXT_MS);
-
-    let playing = true;
-    let t = 0;
-
-    function animate() {
-      requestAnimationFrame(animate);
-      if (playing) {
-        t += 0.015;
-        soldier.position.y = -0.15 + Math.sin(t * 1.4) * 0.025;
-        headGroup.rotation.y = Math.sin(t * 0.7) * 0.14;
-        leftArm.rotation.x = Math.sin(t * 1.2)
+      const rim = new THREE.Mesh(
