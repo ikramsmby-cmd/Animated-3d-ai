@@ -31,6 +31,7 @@
       backdrop-filter: blur(8px);
       font-size: 13px;
       letter-spacing: 0.3px;
+      white-space: nowrap;
     }
     button:hover { background: rgba(255, 255, 255, 0.18); }
   </style>
@@ -46,7 +47,7 @@
     const scene = new THREE.Scene();
     scene.fog = new THREE.FogExp2(0x0b100d, 0.045);
 
-    const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 100);
+    const camera = new THREE.PerspectiveCamera(46, window.innerWidth / window.innerHeight, 0.1, 100);
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -93,88 +94,275 @@
       return tex;
     }
 
-    const camoTex = makeCamoTexture();
-    const camoMat = new THREE.MeshStandardMaterial({ map: camoTex, roughness: 0.85, metalness: 0.05 });
-    const vestMat = new THREE.MeshStandardMaterial({ color: 0x2c3529, roughness: 0.8, metalness: 0.1 });
-    const helmetMat = new THREE.MeshStandardMaterial({ color: 0x1d251b, roughness: 0.65, metalness: 0.15 });
-    const skinMat = new THREE.MeshStandardMaterial({ color: 0xb68663, roughness: 0.75 });
-    const bootMat = new THREE.MeshStandardMaterial({ color: 0x141715, roughness: 0.6, metalness: 0.2 });
+    function makeFaceTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 512;
+      const ctx = canvas.getContext('2d');
 
-    scene.add(new THREE.AmbientLight(0x6b7d6e, 0.9));
+      // Dasar kulit
+      ctx.fillStyle = '#b58462';
+      ctx.fillRect(0, 0, 512, 512);
+
+      // Bayangan halus di bawah rahang & pipi
+      const grad = ctx.createRadialGradient(256, 250, 70, 256, 270, 240);
+      grad.addColorStop(0, 'rgba(255, 224, 196, 0.14)');
+      grad.addColorStop(1, 'rgba(42, 29, 21, 0.35)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 512, 512);
+
+      // Alis tebal tegas (bagian depan menghadap +Z -> u sekitar 0.5 di SphereGeometry)
+      ctx.strokeStyle = '#241b15';
+      ctx.lineWidth = 11;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(192, 218);
+      ctx.lineTo(240, 225);
+      ctx.moveTo(320, 218);
+      ctx.lineTo(272, 225);
+      ctx.stroke();
+
+      // Mata (putih sklera, iris, pupil, kilau)
+      function drawEye(cx, cy) {
+        ctx.fillStyle = '#e7e5e4';
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, 22, 11, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#2a1f19';
+        ctx.beginPath();
+        ctx.arc(cx, cy, 9, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(cx + 3, cy - 3, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = '#1c1511';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, 22, 11, 0, Math.PI * 1.05, Math.PI * 1.95);
+        ctx.stroke();
+      }
+      drawEye(218, 246);
+      drawEye(294, 246);
+
+      // Bayangan batang hidung
+      ctx.strokeStyle = 'rgba(62, 41, 28, 0.55)';
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.moveTo(256, 232);
+      ctx.lineTo(248, 294);
+      ctx.stroke();
+
+      // Mulut tegas (garis bibir tertutup)
+      ctx.strokeStyle = '#4a2e23';
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.moveTo(226, 336);
+      ctx.quadraticCurveTo(256, 342, 286, 336);
+      ctx.stroke();
+
+      // Goresan tipis di pipi kanan & kiri (efek lapangan)
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = 'rgba(120, 24, 24, 0.62)';
+      ctx.lineWidth = 4;
+      // Pipi kanan (sisi viewer kiri saat menghadap depan)
+      ctx.beginPath();
+      ctx.moveTo(166, 272);
+      ctx.lineTo(192, 284);
+      ctx.moveTo(162, 290);
+      ctx.lineTo(190, 300);
+      ctx.stroke();
+
+      ctx.strokeStyle = 'rgba(35, 22, 18, 0.55)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(170, 306);
+      ctx.lineTo(188, 312);
+      // Pipi kiri
+      ctx.moveTo(322, 280);
+      ctx.lineTo(346, 290);
+      ctx.moveTo(324, 296);
+      ctx.lineTo(344, 304);
+      ctx.stroke();
+
+      return new THREE.CanvasTexture(canvas);
+    }
+
+    const camoTex = makeCamoTexture();
+    const faceTex = makeFaceTexture();
+    const camoMat = new THREE.MeshStandardMaterial({ map: camoTex, roughness: 0.85, metalness: 0.05 });
+    const vestMat = new THREE.MeshStandardMaterial({ color: 0x262f23, roughness: 0.82, metalness: 0.1 });
+    const strapMat = new THREE.MeshStandardMaterial({ color: 0x1a2018, roughness: 0.88, metalness: 0.08 });
+    const helmetMat = new THREE.MeshStandardMaterial({ color: 0x1d251b, roughness: 0.65, metalness: 0.15 });
+    const skinMat = new THREE.MeshStandardMaterial({ color: 0xb58462, roughness: 0.75 });
+    const faceMat = new THREE.MeshStandardMaterial({ map: faceTex, roughness: 0.74 });
+    const bootMat = new THREE.MeshStandardMaterial({ color: 0x141715, roughness: 0.58, metalness: 0.22 });
+
+    // Pencahayaan 3 titik
+    scene.add(new THREE.AmbientLight(0x6b7d6e, 0.95));
 
     const keyLight = new THREE.DirectionalLight(0xfff4de, 2.2);
     keyLight.position.set(4, 7, 5);
     keyLight.castShadow = true;
     scene.add(keyLight);
 
-    const rimLight = new THREE.DirectionalLight(0x7dd3fc, 0.9);
+    const rimLight = new THREE.DirectionalLight(0x7dd3fc, 0.95);
     rimLight.position.set(-5, 3, -4);
     scene.add(rimLight);
 
+    // Lantai panggung
     const floor = new THREE.Mesh(
       new THREE.CylinderGeometry(3.4, 3.6, 0.22, 48),
       new THREE.MeshStandardMaterial({ color: 0x18201b, roughness: 0.9 })
     );
-    floor.position.y = -1.75;
+    floor.position.y = -1.78;
     floor.receiveShadow = true;
     scene.add(floor);
 
     const soldier = new THREE.Group();
     soldier.position.y = -0.15;
 
-    const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.42, 0.75, 8, 16), camoMat);
-    torso.position.y = 0.35;
+    // Pinggul & Torso proporsional
+    const pelvis = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.3, 0.24, 20), camoMat);
+    pelvis.position.y = -0.18;
+    pelvis.castShadow = true;
+    soldier.add(pelvis);
+
+    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.31, 0.92, 24), camoMat);
+    torso.scale.set(1.08, 1, 0.76);
+    torso.position.y = 0.36;
     torso.castShadow = true;
     soldier.add(torso);
 
-    const vest = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.72, 0.62), vestMat);
-    vest.position.set(0, 0.48, 0.02);
-    vest.castShadow = true;
-    soldier.add(vest);
+    const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.22, 0.12, 20), camoMat);
+    collar.position.y = 0.85;
+    soldier.add(collar);
+
+    const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.09, 24), strapMat);
+    belt.scale.set(1.06, 1, 0.78);
+    belt.position.y = -0.06;
+    soldier.add(belt);
+
+    // Rompi taktis polos lebih rapat
+    const vestGroup = new THREE.Group();
+    const plateGeo = new THREE.BoxGeometry(0.6, 0.62, 0.12);
+    const frontPlate = new THREE.Mesh(plateGeo, vestMat);
+    frontPlate.position.set(0, 0.42, 0.26);
+    frontPlate.castShadow = true;
+    const backPlate = new THREE.Mesh(plateGeo, vestMat);
+    backPlate.position.set(0, 0.42, -0.26);
+    backPlate.castShadow = true;
+
+    const sideBandGeo = new THREE.BoxGeometry(0.08, 0.28, 0.48);
+    const leftSide = new THREE.Mesh(sideBandGeo, strapMat);
+    leftSide.position.set(-0.37, 0.28, 0);
+    const rightSide = new THREE.Mesh(sideBandGeo, strapMat);
+    rightSide.position.set(0.37, 0.28, 0);
+
+    const shoulderStrapGeo = new THREE.BoxGeometry(0.12, 0.08, 0.54);
+    const leftStrap = new THREE.Mesh(shoulderStrapGeo, strapMat);
+    leftStrap.position.set(-0.22, 0.79, 0);
+    const rightStrap = new THREE.Mesh(shoulderStrapGeo, strapMat);
+    rightStrap.position.set(0.22, 0.79, 0);
+
+    vestGroup.add(frontPlate, backPlate, leftSide, rightSide, leftStrap, rightStrap);
+    soldier.add(vestGroup);
+
+    // Leher & Kepala berdetail wajah + helm polos
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 0.2, 16), skinMat);
+    neck.position.y = 0.94;
+    soldier.add(neck);
 
     const headGroup = new THREE.Group();
-    headGroup.position.y = 1.28;
+    headGroup.position.y = 1.24;
 
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.31, 24, 24), skinMat);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.27, 28, 28), faceMat);
+    head.rotation.y = -Math.PI / 2;
+    head.scale.set(0.96, 1.05, 0.98);
     head.castShadow = true;
     headGroup.add(head);
 
+    // Hidung 3D tipis agar lebih berdimensi
+    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.042, 0.11, 10), skinMat);
+    nose.rotation.x = Math.PI / 2.25;
+    nose.position.set(0, -0.015, 0.275);
+    nose.castShadow = true;
+    headGroup.add(nose);
+
     const helmet = new THREE.Mesh(
-      new THREE.SphereGeometry(0.35, 24, 20, 0, Math.PI * 2, 0, Math.PI * 0.62),
+      new THREE.SphereGeometry(0.31, 24, 20, 0, Math.PI * 2, 0, Math.PI * 0.58),
       helmetMat
     );
-    helmet.position.y = 0.04;
-    helmet.rotation.x = -0.12;
+    helmet.position.set(0, 0.05, -0.015);
+    helmet.rotation.x = -0.14;
     helmet.castShadow = true;
     headGroup.add(helmet);
 
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.29, 0.024, 10, 28), helmetMat);
+    rim.rotation.x = Math.PI / 2 - 0.14;
+    rim.position.set(0, -0.005, -0.015);
+    headGroup.add(rim);
+
     soldier.add(headGroup);
 
+    // Bahu & Lengan
     function makeArm(side) {
       const pivot = new THREE.Group();
-      pivot.position.set(side * 0.56, 0.78, 0);
-      const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.13, 0.58, 6, 12), camoMat);
-      arm.position.y = -0.34;
-      arm.castShadow = true;
-      pivot.add(arm);
+      pivot.position.set(side * 0.48, 0.74, 0);
+
+      const shoulder = new THREE.Mesh(new THREE.SphereGeometry(0.14, 16, 16), camoMat);
+      shoulder.castShadow = true;
+      pivot.add(shoulder);
+
+      const upperArm = new THREE.Mesh(new THREE.CapsuleGeometry(0.115, 0.3, 8, 12), camoMat);
+      upperArm.position.y = -0.22;
+      upperArm.castShadow = true;
+      pivot.add(upperArm);
+
+      const forearm = new THREE.Mesh(new THREE.CapsuleGeometry(0.1, 0.28, 8, 12), camoMat);
+      forearm.position.set(0, -0.54, 0.03);
+      forearm.rotation.x = -0.12;
+      forearm.castShadow = true;
+      pivot.add(forearm);
+
+      const hand = new THREE.Mesh(new THREE.SphereGeometry(0.085, 12, 12), skinMat);
+      hand.position.set(0, -0.76, 0.06);
+      pivot.add(hand);
+
       return pivot;
     }
     const leftArm = makeArm(-1);
     const rightArm = makeArm(1);
     soldier.add(leftArm, rightArm);
 
+    // Kaki & Sepatu bot
     function makeLeg(side) {
       const pivot = new THREE.Group();
-      pivot.position.set(side * 0.23, -0.25, 0);
-      const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.15, 0.68, 6, 12), camoMat);
-      leg.position.y = -0.42;
-      leg.castShadow = true;
-      pivot.add(leg);
+      pivot.position.set(side * 0.18, -0.28, 0);
 
-      const boot = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.26, 0.44), bootMat);
-      boot.position.set(0, -0.98, 0.07);
-      boot.castShadow = true;
-      pivot.add(boot);
+      const thigh = new THREE.Mesh(new THREE.CapsuleGeometry(0.14, 0.36, 8, 12), camoMat);
+      thigh.position.y = -0.24;
+      thigh.castShadow = true;
+      pivot.add(thigh);
+
+      const shin = new THREE.Mesh(new THREE.CapsuleGeometry(0.115, 0.34, 8, 12), camoMat);
+      shin.position.y = -0.68;
+      shin.castShadow = true;
+      pivot.add(shin);
+
+      const bootAnkle = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.12, 0.22, 16), bootMat);
+      bootAnkle.position.y = -0.98;
+      bootAnkle.castShadow = true;
+      pivot.add(bootAnkle);
+
+      const bootFoot = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.16, 0.38), bootMat);
+      bootFoot.position.set(0, -1.12, 0.07);
+      bootFoot.castShadow = true;
+      pivot.add(bootFoot);
+
       return pivot;
     }
     const leftLeg = makeLeg(-1);
@@ -183,14 +371,15 @@
 
     scene.add(soldier);
 
-    const count = 360;
+    // Partikel debu melayang
+    const count = 320;
     const pos = new Float32Array(count * 3);
     for (let i = 0; i < count * 3; i++) pos[i] = (Math.random() - 0.5) * 16;
     const pGeo = new THREE.BufferGeometry();
     pGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     const particles = new THREE.Points(
       pGeo,
-      new THREE.PointsMaterial({ color: 0xb7cbb8, size: 0.05, transparent: true, opacity: 0.55 })
+      new THREE.PointsMaterial({ color: 0xb7cbb8, size: 0.045, transparent: true, opacity: 0.5 })
     );
     scene.add(particles);
 
@@ -201,18 +390,18 @@
       requestAnimationFrame(animate);
       if (playing) {
         t += 0.015;
-        soldier.position.y = -0.15 + Math.sin(t * 1.4) * 0.03;
-        headGroup.rotation.y = Math.sin(t * 0.7) * 0.16;
-        leftArm.rotation.x = Math.sin(t * 1.2) * 0.12;
-        rightArm.rotation.x = -Math.sin(t * 1.2) * 0.12;
-        leftLeg.rotation.x = Math.sin(t * 0.9) * 0.05;
-        rightLeg.rotation.x = -Math.sin(t * 0.9) * 0.05;
+        soldier.position.y = -0.15 + Math.sin(t * 1.4) * 0.025;
+        headGroup.rotation.y = Math.sin(t * 0.7) * 0.14;
+        leftArm.rotation.x = Math.sin(t * 1.2) * 0.09;
+        rightArm.rotation.x = -Math.sin(t * 1.2) * 0.09;
+        leftLeg.rotation.x = Math.sin(t * 0.9) * 0.035;
+        rightLeg.rotation.x = -Math.sin(t * 0.9) * 0.035;
 
-        particles.rotation.y = t * 0.04;
+        particles.rotation.y = t * 0.035;
 
         const angle = t * 0.35;
-        camera.position.set(Math.sin(angle) * 4.4, 0.85 + Math.sin(t * 0.5) * 0.25, Math.cos(angle) * 4.4);
-        camera.lookAt(0, 0.25, 0);
+        camera.position.set(Math.sin(angle) * 4.2, 0.92 + Math.sin(t * 0.5) * 0.18, Math.cos(angle) * 4.2);
+        camera.lookAt(0, 0.42, 0);
       }
       renderer.render(scene, camera);
     }
