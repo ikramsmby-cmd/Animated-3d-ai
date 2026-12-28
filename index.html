@@ -102,7 +102,7 @@
       const fg = fc.getContext('2d');
       fg.fillStyle = '#b58462'; fg.fillRect(0, 0, 256, 256);
       fg.fillStyle = '#1c1511';
-      fg.fillRect(92, 108, 22, 6); fg.fillRect(142, 108, 22, 6); // alis
+      fg.fillRect(92, 108, 22, 6); fg.fillRect(142, 108, 22, 6);
       fg.fillStyle = '#fff'; fg.beginPath(); fg.arc(103, 124, 8, 0, 6.28); fg.arc(153, 124, 8, 0, 6.28); fg.fill();
       fg.fillStyle = '#1c1511'; fg.beginPath(); fg.arc(103, 124, 4, 0, 6.28); fg.arc(153, 124, 4, 0, 6.28); fg.fill();
       fg.strokeStyle = 'rgba(120,24,24,0.7)'; fg.lineWidth = 3;
@@ -117,14 +117,28 @@
       floor.position.y = -1.75; scene.add(floor);
 
       const s = new THREE.Group(); s.position.y = -0.15;
-      const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.31, 0.92, 20), camoMat);
-      torso.scale.set(1.08, 1, 0.76); torso.position.y = 0.36; s.add(torso);
 
-      const front = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.6, 0.12), vestMat);
+      // Torso + kerah + pinggul
+      const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.32, 0.96, 20), camoMat);
+      torso.scale.set(1.08, 1, 0.78); torso.position.y = 0.36; s.add(torso);
+
+      const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 0.14, 16), camoMat);
+      collar.position.y = 0.84; s.add(collar);
+
+      const pelvis = new THREE.Mesh(new THREE.CylinderGeometry(0.33, 0.31, 0.24, 20), vestMat);
+      pelvis.scale.set(1.06, 1, 0.78); pelvis.position.y = -0.16; s.add(pelvis);
+
+      // Rompi rapat ke badan
+      const front = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.58, 0.1), vestMat);
       front.position.set(0, 0.42, 0.25); s.add(front);
       const back = front.clone(); back.position.z = -0.25; s.add(back);
 
-      const headG = new THREE.Group(); headG.position.y = 1.24;
+      // Leher penyambung kepala ke torso
+      const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 0.24, 14), skinMat);
+      neck.position.y = 0.95; s.add(neck);
+
+      // Kepala & helm
+      const headG = new THREE.Group(); headG.position.y = 1.22;
       const head = new THREE.Mesh(new THREE.SphereGeometry(0.27, 24, 24), faceMat);
       head.rotation.y = -Math.PI / 2; headG.add(head);
       const nose = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.1, 8), skinMat);
@@ -135,22 +149,28 @@
       helmet.position.set(0, 0.06, -0.01); helmet.rotation.x = -0.14; headG.add(helmet);
       s.add(headG);
 
+      // Lengan dengan sendi bahu menyambung
       function arm(side) {
-        const p = new THREE.Group(); p.position.set(side * 0.48, 0.72, 0);
-        const a = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.095, 0.72, 12), camoMat);
-        a.position.y = -0.34; p.add(a);
-        const h = new THREE.Mesh(new THREE.SphereGeometry(0.08, 10, 10), skinMat);
+        const p = new THREE.Group(); p.position.set(side * 0.46, 0.72, 0);
+        const shoulder = new THREE.Mesh(new THREE.SphereGeometry(0.135, 14, 14), camoMat);
+        p.add(shoulder);
+        const a = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.098, 0.74, 14), camoMat);
+        a.position.y = -0.35; p.add(a);
+        const h = new THREE.Mesh(new THREE.SphereGeometry(0.088, 12, 12), skinMat);
         h.position.y = -0.74; p.add(h);
         return p;
       }
       const lArm = arm(-1), rArm = arm(1); s.add(lArm, rArm);
 
+      // Kaki dengan pangkal paha menyambung ke pinggul
       function leg(side) {
-        const p = new THREE.Group(); p.position.set(side * 0.18, -0.25, 0);
-        const l = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.11, 0.9, 12), camoMat);
-        l.position.y = -0.45; p.add(l);
-        const b = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.18, 0.36), bootMat);
-        b.position.set(0, -0.95, 0.06); p.add(b);
+        const p = new THREE.Group(); p.position.set(side * 0.18, -0.18, 0);
+        const hip = new THREE.Mesh(new THREE.SphereGeometry(0.135, 12, 12), camoMat);
+        p.add(hip);
+        const l = new THREE.Mesh(new THREE.CylinderGeometry(0.135, 0.115, 0.94, 14), camoMat);
+        l.position.y = -0.47; p.add(l);
+        const b = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.2, 0.36), bootMat);
+        b.position.set(0, -0.98, 0.06); p.add(b);
         return p;
       }
       const lLeg = leg(-1), rLeg = leg(1); s.add(lLeg, rLeg);
