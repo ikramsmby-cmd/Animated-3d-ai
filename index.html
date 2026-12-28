@@ -12,38 +12,81 @@
       font-family: system-ui, -apple-system, sans-serif;
       color: #f1f5f9;
     }
+
+    /* Teks kecil pendukung / subtitle aman di atas HUD */
+    .subtitle-wrap {
+      position: fixed;
+      bottom: 84px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(90vw, 420px);
+      text-align: center;
+      z-index: 9;
+      pointer-events: none;
+    }
+    .subtitle-box {
+      display: inline-block;
+      background: rgba(10, 15, 13, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      backdrop-filter: blur(8px);
+      padding: 8px 14px;
+      border-radius: 12px;
+      font-size: 13px;
+      line-height: 1.4;
+      color: #f8fafc;
+      letter-spacing: 0.2px;
+    }
+
+    /* HUD tombol bawah */
     .hud {
       position: fixed;
-      bottom: 22px;
+      bottom: 20px;
       left: 50%;
       transform: translateX(-50%);
       display: flex;
-      gap: 10px;
+      gap: 8px;
       z-index: 10;
+      flex-wrap: nowrap;
     }
     button {
-      background: rgba(15, 23, 20, 0.72);
+      background: rgba(15, 23, 20, 0.78);
       color: #f1f5f9;
       border: 1px solid rgba(255, 255, 255, 0.22);
-      padding: 9px 18px;
+      padding: 8px 13px;
       border-radius: 999px;
       cursor: pointer;
       backdrop-filter: blur(8px);
-      font-size: 13px;
-      letter-spacing: 0.3px;
+      font-size: 12px;
+      letter-spacing: 0.2px;
       white-space: nowrap;
     }
     button:hover { background: rgba(255, 255, 255, 0.18); }
   </style>
 </head>
 <body>
+  <div class="subtitle-wrap">
+    <div id="subtitleText" class="subtitle-box">Memuat dialog...</div>
+  </div>
+
   <div class="hud">
+    <button id="prevBtn" title="Teks sebelumnya">◀</button>
     <button id="toggleBtn">Pause</button>
+    <button id="nextBtn" title="Teks berikutnya">▶</button>
     <button id="resetBtn">Reset Kamera</button>
   </div>
 
   <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
   <script>
+    // ============================================================
+    // DAFTAR TEKS PENDUKUNG (tinggal ganti kalimat di sini)
+    // ============================================================
+    const dialogues = [
+      "Posisi aman, seluruh sektor terpantau jelas.",
+      "Tetap siaga dan ikuti jalur pergerakan berikutnya.",
+      "Laporan selesai. Menunggu instruksi lanjutan."
+    ];
+    const AUTO_NEXT_MS = 3800; // Durasi tiap kalimat (ms)
+
     const scene = new THREE.Scene();
     scene.fog = new THREE.FogExp2(0x0b100d, 0.045);
 
@@ -100,18 +143,16 @@
       canvas.height = 512;
       const ctx = canvas.getContext('2d');
 
-      // Dasar kulit
       ctx.fillStyle = '#b58462';
       ctx.fillRect(0, 0, 512, 512);
 
-      // Bayangan halus di bawah rahang & pipi
       const grad = ctx.createRadialGradient(256, 250, 70, 256, 270, 240);
       grad.addColorStop(0, 'rgba(255, 224, 196, 0.14)');
       grad.addColorStop(1, 'rgba(42, 29, 21, 0.35)');
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, 512, 512);
 
-      // Alis tebal tegas (bagian depan menghadap +Z -> u sekitar 0.5 di SphereGeometry)
+      // Alis
       ctx.strokeStyle = '#241b15';
       ctx.lineWidth = 11;
       ctx.lineCap = 'round';
@@ -122,7 +163,7 @@
       ctx.lineTo(272, 225);
       ctx.stroke();
 
-      // Mata (putih sklera, iris, pupil, kilau)
+      // Mata
       function drawEye(cx, cy) {
         ctx.fillStyle = '#e7e5e4';
         ctx.beginPath();
@@ -156,19 +197,10 @@
       ctx.lineTo(248, 294);
       ctx.stroke();
 
-      // Mulut tegas (garis bibir tertutup)
-      ctx.strokeStyle = '#4a2e23';
-      ctx.lineWidth = 6;
-      ctx.beginPath();
-      ctx.moveTo(226, 336);
-      ctx.quadraticCurveTo(256, 342, 286, 336);
-      ctx.stroke();
-
-      // Goresan tipis di pipi kanan & kiri (efek lapangan)
+      // Goresan tipis di pipi
       ctx.lineCap = 'round';
       ctx.strokeStyle = 'rgba(120, 24, 24, 0.62)';
       ctx.lineWidth = 4;
-      // Pipi kanan (sisi viewer kiri saat menghadap depan)
       ctx.beginPath();
       ctx.moveTo(166, 272);
       ctx.lineTo(192, 284);
@@ -181,7 +213,6 @@
       ctx.beginPath();
       ctx.moveTo(170, 306);
       ctx.lineTo(188, 312);
-      // Pipi kiri
       ctx.moveTo(322, 280);
       ctx.lineTo(346, 290);
       ctx.moveTo(324, 296);
@@ -199,6 +230,7 @@
     const helmetMat = new THREE.MeshStandardMaterial({ color: 0x1d251b, roughness: 0.65, metalness: 0.15 });
     const skinMat = new THREE.MeshStandardMaterial({ color: 0xb58462, roughness: 0.75 });
     const faceMat = new THREE.MeshStandardMaterial({ map: faceTex, roughness: 0.74 });
+    const mouthMat = new THREE.MeshStandardMaterial({ color: 0x3b1f1b, roughness: 0.8 });
     const bootMat = new THREE.MeshStandardMaterial({ color: 0x141715, roughness: 0.58, metalness: 0.22 });
 
     // Pencahayaan 3 titik
@@ -225,7 +257,7 @@
     const soldier = new THREE.Group();
     soldier.position.y = -0.15;
 
-    // Pinggul & Torso proporsional
+    // Pinggul & Torso
     const pelvis = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.3, 0.24, 20), camoMat);
     pelvis.position.y = -0.18;
     pelvis.castShadow = true;
@@ -246,7 +278,7 @@
     belt.position.y = -0.06;
     soldier.add(belt);
 
-    // Rompi taktis polos lebih rapat
+    // Rompi taktis polos
     const vestGroup = new THREE.Group();
     const plateGeo = new THREE.BoxGeometry(0.6, 0.62, 0.12);
     const frontPlate = new THREE.Mesh(plateGeo, vestMat);
@@ -271,7 +303,7 @@
     vestGroup.add(frontPlate, backPlate, leftSide, rightSide, leftStrap, rightStrap);
     soldier.add(vestGroup);
 
-    // Leher & Kepala berdetail wajah + helm polos
+    // Leher & Kepala + Helm
     const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 0.2, 16), skinMat);
     neck.position.y = 0.94;
     soldier.add(neck);
@@ -285,12 +317,17 @@
     head.castShadow = true;
     headGroup.add(head);
 
-    // Hidung 3D tipis agar lebih berdimensi
+    // Hidung 3D
     const nose = new THREE.Mesh(new THREE.ConeGeometry(0.042, 0.11, 10), skinMat);
     nose.rotation.x = Math.PI / 2.25;
     nose.position.set(0, -0.015, 0.275);
     nose.castShadow = true;
     headGroup.add(nose);
+
+    // Mulut 3D yang bisa buka-tutup (lip-sync)
+    const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.022, 0.03), mouthMat);
+    mouth.position.set(0, -0.105, 0.242);
+    headGroup.add(mouth);
 
     const helmet = new THREE.Mesh(
       new THREE.SphereGeometry(0.31, 24, 20, 0, Math.PI * 2, 0, Math.PI * 0.58),
@@ -308,7 +345,7 @@
 
     soldier.add(headGroup);
 
-    // Bahu & Lengan
+    // Lengan
     function makeArm(side) {
       const pivot = new THREE.Group();
       pivot.position.set(side * 0.48, 0.74, 0);
@@ -371,7 +408,7 @@
 
     scene.add(soldier);
 
-    // Partikel debu melayang
+    // Partikel debu
     const count = 320;
     const pos = new Float32Array(count * 3);
     for (let i = 0; i < count * 3; i++) pos[i] = (Math.random() - 0.5) * 16;
@@ -383,6 +420,22 @@
     );
     scene.add(particles);
 
+    // Logika dialog & lip-sync
+    let currentIdx = 0;
+    let isSpeaking = true;
+    const subtitleEl = document.getElementById('subtitleText');
+
+    function showDialogue(idx) {
+      currentIdx = (idx + dialogues.length) % dialogues.length;
+      subtitleEl.textContent = dialogues[currentIdx];
+      isSpeaking = dialogues[currentIdx].trim().length > 0;
+    }
+    showDialogue(0);
+
+    let dialogueTimer = setInterval(() => {
+      if (playing) showDialogue(currentIdx + 1);
+    }, AUTO_NEXT_MS);
+
     let playing = true;
     let t = 0;
 
@@ -392,36 +445,4 @@
         t += 0.015;
         soldier.position.y = -0.15 + Math.sin(t * 1.4) * 0.025;
         headGroup.rotation.y = Math.sin(t * 0.7) * 0.14;
-        leftArm.rotation.x = Math.sin(t * 1.2) * 0.09;
-        rightArm.rotation.x = -Math.sin(t * 1.2) * 0.09;
-        leftLeg.rotation.x = Math.sin(t * 0.9) * 0.035;
-        rightLeg.rotation.x = -Math.sin(t * 0.9) * 0.035;
-
-        particles.rotation.y = t * 0.035;
-
-        const angle = t * 0.35;
-        camera.position.set(Math.sin(angle) * 4.2, 0.92 + Math.sin(t * 0.5) * 0.18, Math.cos(angle) * 4.2);
-        camera.lookAt(0, 0.42, 0);
-      }
-      renderer.render(scene, camera);
-    }
-
-    document.getElementById('toggleBtn').addEventListener('click', (e) => {
-      playing = !playing;
-      e.target.textContent = playing ? 'Pause' : 'Play';
-    });
-
-    document.getElementById('resetBtn').addEventListener('click', () => {
-      t = 0;
-    });
-
-    window.addEventListener('resize', () => {
-      camera.aspect = window.innerWidth / window.innerHeight;
-      camera.updateProjectionMatrix();
-      renderer.setSize(window.innerWidth, window.innerHeight);
-    });
-
-    animate();
-  </script>
-</body>
-</html>
+        leftArm.rotation.x = Math.sin(t * 1.2)
