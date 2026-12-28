@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Claude 3D Animated Short — Plain Camo Soldier</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      overflow: hidden;
+      background: radial-gradient(circle at top, #18221d 0%, #090d0b 75%);
+      font-family: system-ui, -apple-system, sans-serif;
+      color: #f1f5f9;
+    }
+    .hud {
+      position: fixed;
+      bottom: 22px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 10px;
+      z-index: 10;
+    }
+    button {
+      background: rgba(15, 23, 20, 0.72);
+      color: #f1f5f9;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      padding: 9px 18px;
+      border-radius: 999px;
+      cursor: pointer;
+      backdrop-filter: blur(8px);
+      font-size: 13px;
+      letter-spacing: 0.3px;
+    }
+    button:hover { background: rgba(255, 255, 255, 0.18); }
+  </style>
+</head>
+<body>
+  <div class="hud">
+    <button id="toggleBtn">Pause</button>
+    <button id="resetBtn">Reset Kamera</button>
+  </div>
+
+  <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
+  <script>
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2(0x0b100d, 0.045);
+
+    const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 100);
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    document.body.appendChild(renderer.domElement);
+
+    function makeCamoTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 512;
+      const ctx = canvas.getContext('2d');
+
+      ctx.fillStyle = '#3f4f38';
+      ctx.fillRect(0, 0, 512, 512);
+
+      const patches = [
+        { color: '#273323', count: 28, minR: 35, maxR: 95 },
+        { color: '#586949', count: 24, minR: 30, maxR: 85 },
+        { color: '#1b2219', count: 14, minR: 20, maxR: 55 }
+      ];
+
+      for (const p of patches) {
+        ctx.fillStyle = p.color;
+        for (let i = 0; i < p.count; i++) {
+          const x = Math.random() * 512;
+          const y = Math.random() * 512;
+          const r = p.minR + Math.random() * (p.maxR - p.minR);
+          ctx.beginPath();
+          for (let a = 0; a < Math.PI * 2; a += Math.PI / 4) {
+            const rad = r * (0.65 + Math.random() * 0.55);
+            const px = x + Math.cos(a) * rad;
+            const py = y + Math.sin(a) * rad;
+            if (a === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+          }
+          ctx.closePath();
+          ctx.fill();
+        }
+      }
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(2, 2);
+      return tex;
+    }
+
+    const camoTex = makeCamoTexture();
+    const camoMat = new THREE.MeshStandardMaterial({ map: camoTex, roughness: 0.85, metalness: 0.05 });
+    const vestMat = new THREE.MeshStandardMaterial({ color: 0x2c3529, roughness: 0.8, metalness: 0.1 });
+    const helmetMat = new THREE.MeshStandardMaterial({ color: 0x1d251b, roughness: 0.65, metalness: 0.15 });
+    const skinMat = new THREE.MeshStandardMaterial({ color: 0xb68663, roughness: 0.75 });
+    const bootMat = new THREE.MeshStandardMaterial({ color: 0x141715, roughness: 0.6, metalness: 0.2 });
+
+    scene.add(new THREE.AmbientLight(0x6b7d6e, 0.9));
+
+    const keyLight = new THREE.DirectionalLight(0xfff4de, 2.2);
+    keyLight.position.set(4, 7, 5);
+    keyLight.castShadow = true;
+    scene.add(keyLight);
+
+    const rimLight = new THREE.DirectionalLight(0x7dd3fc, 0.9);
+    rimLight.position.set(-5, 3, -4);
+    scene.add(rimLight);
+
+    const floor = new THREE.Mesh(
+      new THREE.CylinderGeometry(3.4, 3.6, 0.22, 48),
+      new THREE.MeshStandardMaterial({ color: 0x18201b, roughness: 0.9 })
+    );
+    floor.position.y = -1.75;
+    floor.receiveShadow = true;
+    scene.add(floor);
+
+    const soldier = new THREE.Group();
+    soldier.position.y = -0.15;
+
+    const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.42, 0.75, 8, 16), camoMat);
+    torso.position.y = 0.35;
+    torso.castShadow = true;
+    soldier.add(torso);
+
+    const vest = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.72, 0.62), vestMat);
+    vest.position.set(0, 0.48, 0.02);
+    vest.castShadow = true;
+    soldier.add(vest);
+
+    const headGroup = new THREE.Group();
+    headGroup.position.y = 1.28;
+
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.31, 24, 24), skinMat);
+    head.castShadow = true;
+    headGroup.add(head);
+
+    const helmet = new THREE.Mesh(
+      new THREE.SphereGeometry(0.35, 24, 20, 0, Math.PI * 2, 0, Math.PI * 0.62),
+      helmetMat
+    );
+    helmet.position.y = 0.04;
+    helmet.rotation.x = -0.12;
+    helmet.castShadow = true;
+    headGroup.add(helmet);
+
+    soldier.add(headGroup);
+
+    function makeArm(side) {
+      const pivot = new THREE.Group();
+      pivot.position.set(side * 0.56, 0.78, 0);
+      const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.13, 0.58, 6, 12), camoMat);
+      arm.position.y = -0.34;
+      arm.castShadow = true;
+      pivot.add(arm);
+      return pivot;
+    }
+    const leftArm = makeArm(-1);
+    const rightArm = makeArm(1);
+    soldier.add(leftArm, rightArm);
+
+    function makeLeg(side) {
+      const pivot = new THREE.Group();
+      pivot.position.set(side * 0.23, -0.25, 0);
+      const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.15, 0.68, 6, 12), camoMat);
+      leg.position.y = -0.42;
+      leg.castShadow = true;
+      pivot.add(leg);
+
+      const boot = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.26, 0.44), bootMat);
+      boot.position.set(0, -0.98, 0.07);
+      boot.castShadow = true;
+      pivot.add(boot);
+      return pivot;
+    }
+    const leftLeg = makeLeg(-1);
+    const rightLeg = makeLeg(1);
+    soldier.add(leftLeg, rightLeg);
+
+    scene.add(soldier);
+
+    const count = 360;
+    const pos = new Float32Array(count * 3);
+    for (let i = 0; i < count * 3; i++) pos[i] = (Math.random() - 0.5) * 16;
+    const pGeo = new THREE.BufferGeometry();
+    pGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const particles = new THREE.Points(
+      pGeo,
+      new THREE.PointsMaterial({ color: 0xb7cbb8, size: 0.05, transparent: true, opacity: 0.55 })
+    );
+    scene.add(particles);
+
+    let playing = true;
+    let t = 0;
+
+    function animate() {
+      requestAnimationFrame(animate);
+      if (playing) {
+        t += 0.015;
+        soldier.position.y = -0.15 + Math.sin(t * 1.4) * 0.03;
+        headGroup.rotation.y = Math.sin(t * 0.7) * 0.16;
+        leftArm.rotation.x = Math.sin(t * 1.2) * 0.12;
+        rightArm.rotation.x = -Math.sin(t * 1.2) * 0.12;
+        leftLeg.rotation.x = Math.sin(t * 0.9) * 0.05;
+        rightLeg.rotation.x = -Math.sin(t * 0.9) * 0.05;
+
+        particles.rotation.y = t * 0.04;
+
+        const angle = t * 0.35;
+        camera.position.set(Math.sin(angle) * 4.4, 0.85 + Math.sin(t * 0.5) * 0.25, Math.cos(angle) * 4.4);
+        camera.lookAt(0, 0.25, 0);
+      }
+      renderer.render(scene, camera);
+    }
+
+    document.getElementById('toggleBtn').addEventListener('click', (e) => {
+      playing = !playing;
+      e.target.textContent = playing ? 'Pause' : 'Play';
+    });
+
+    document.getElementById('resetBtn').addEventListener('click', () => {
+      t = 0;
+    });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    animate();
+  </script>
+</body>
+</html>
